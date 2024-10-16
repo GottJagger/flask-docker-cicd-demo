@@ -1,0 +1,20 @@
+image: atlassian/default-image:3
+
+pipelines:
+  default:
+    - step:
+        name: Test and Deploy to Server
+        caches:
+          - pip
+        script:
+          - echo "Installing dependencies..."
+          - pip install -r requirements.txt
+          - echo "Running tests..."
+          - python -m unittest discover -s tests
+          - echo "Deploying to remote server..."
+          - scp -r * username@your_server_ip:/path/to/deploy/
+          - ssh username@your_server_ip 'cd /path/to/deploy/ && nohup python3 app/main.py &'
+    - step:
+        name: Clean Up Docker
+        script:
+          - docker system prune -f
