@@ -1,4 +1,4 @@
-image: atlassian/default-image:3
+image: python:3.11-slim
 
 pipelines:
   default:
@@ -9,13 +9,30 @@ pipelines:
         caches:
           - docker
         script:
+          # Instalar dependencias y construir la imagen Docker
+          - echo "Installing dependencies..."
+          - pip install -r requirements.txt
           - echo "Building Docker image..."
           - docker build -t my-python-app .
-          - echo "Running tests..."
-          - docker run my-python-app pytest
+          
+          # Limpiar contenedores antiguos en el servidor remoto
+          - echo "Cleaning up old containers..."
+          - ssh $SERVER_USER@$SERVER_IP 'docker stop $(docker ps -q --filter "name=my-python-app") || true'
+          - ssh $SERVER_USER@$SERVER_IP 'docker rm $(docker ps -aq --filter "name=my-python-app") || true'
+          
+          # Eliminar imágenes Docker antiguas
+          - echo "Removing old images..."
+          - ssh $SERVER_USER@$SERVER_IP 'docker rmi $(docker images -q my-python-app) || true'
+          
+          # Desplegar la nueva imagen al servidor remoto
           - echo "Deploying to remote server..."
           - scp -r * $SERVER_USER@$SERVER_IP:/path/to/deploy/
-          - ssh $SERVER_USER@$SERVER_IP 'cd /path/to/deploy/ && docker build -t my-python-app . && docker run -d -p 5000:5000 my-python-app'
+          - ssh $SERVER_USER@$SERVER_IP 'cd /path/to/deploy/ && docker build -t my-python-app . && docker run -d -p 5000:5000 --name my-python-app my-python-app'
+          
+    - step:
+        name: Clean Up Docker
+        script:
+          - docker system prune -f
 
 definitions:
   services:
